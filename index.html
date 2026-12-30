@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="BTC予想">
+<meta name="theme-color" content="#0e1014">
+<meta name="format-detection" content="telephone=no">
+<title>BTC 5分後 方向予想</title>
+<meta name="claude:search" content="ビットコイン(BTCUSDT)の5分後の上げ下げを、ROC・RSI・EMA・MACDの6手法で予想するダッシュボード。Binanceの1分足をリアルタイム取得し、各手法の過去正解率を集計して最も成績の良い手法を自動選択する。暗色のトレーディング風UI。">
+<style>
+:root{--bg:#0e1014;--panel:#151920;--line:#252a33;--text:#dbdbdb;--mute:#808792;--up:#089981;--dn:#f23645;--acc:#5b9cf6;--upbg:rgba(8,153,129,.14);--dnbg:rgba(242,54,69,.14)}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI","Noto Sans JP",system-ui,sans-serif;font-size:14px;line-height:1.5}
+.num{font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.wrap{max-width:1120px;margin:0 auto;padding:16px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;padding:6px 2px 14px}
+.brand{font-weight:700;font-size:17px;letter-spacing:.02em}
+.brand small{display:block;font-weight:400;font-size:12px;color:var(--mute)}
+.price{margin-left:auto;font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;transition:color .25s}
+.price.up{color:var(--up)}.price.dn{color:var(--dn)}
+.stat{display:flex;align-items:center;gap:8px;color:var(--mute);font-size:12px}
+.dot{width:9px;height:9px;border-radius:50%;background:#555;flex:none}
+.dot.ok{background:var(--up);box-shadow:0 0 0 3px rgba(8,153,129,.2)}.dot.warn{background:#e0a422}.dot.err{background:var(--dn)}
+.grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:14px}
+@media (max-width:860px){.grid{grid-template-columns:1fr}.price{margin-left:0}}
+.col{display:flex;flex-direction:column;gap:14px;min-width:0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}
+.card h2{margin:0 0 10px;font-size:12px;font-weight:600;color:var(--mute);letter-spacing:.06em;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.hero{padding:20px 20px 18px;transition:background .3s,border-color .3s}
+.hero.up{background:linear-gradient(180deg,var(--upbg),var(--panel) 70%);border-color:rgba(8,153,129,.55)}
+.hero.dn{background:linear-gradient(180deg,var(--dnbg),var(--panel) 70%);border-color:rgba(242,54,69,.55)}
+.hero-top{display:flex;justify-content:space-between;align-items:center;gap:8px;color:var(--mute);font-size:12px}
+.chip{display:inline-block;padding:2px 10px;border-radius:99px;font-size:12px;font-weight:600;border:1px solid var(--line);color:var(--mute);white-space:nowrap}
+.chip.lock{color:#fff;background:var(--acc);border-color:var(--acc)}
+.chip.warn{color:#e0a422;border-color:rgba(224,164,34,.5)}
+.verdict{display:flex;align-items:baseline;gap:14px;margin:8px 0 2px;font-weight:800;line-height:1.05}
+.verdict .arrow{font-size:54px}
+.verdict .word{font-size:76px;letter-spacing:.04em}
+.hero.up .verdict{color:var(--up)}.hero.dn .verdict{color:var(--dn)}
+.hero.prov .verdict{opacity:.55}
+.method{font-size:13px;color:var(--text)}
+.method .mute{color:var(--mute)}
+.count{margin-top:14px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.count b{font-size:22px;font-variant-numeric:tabular-nums}
+.bar{position:relative;height:6px;background:#232832;border-radius:99px;margin-top:8px;overflow:visible}
+.bar i{position:absolute;inset:0 auto 0 0;border-radius:99px;background:var(--acc);width:0}
+.bar u{position:absolute;top:-3px;bottom:-3px;width:2px;background:#e0a422;left:80%;text-decoration:none}
+.run-body{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;align-items:center}
+.run-dir{font-size:34px;font-weight:800}
+.run-dir.up{color:var(--up)}.run-dir.dn{color:var(--dn)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;font-size:13px}
+.kv span:nth-child(odd){color:var(--mute)}
+.kv span:nth-child(even){text-align:right;font-variant-numeric:tabular-nums}
+.badge{font-weight:700}.badge.ok{color:var(--up)}.badge.ng{color:var(--dn)}.badge.tie{color:var(--mute)}
+canvas#chart{width:100%;height:290px;display:block}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{font-weight:500;color:var(--mute);text-align:right;padding:4px 6px 8px;font-size:12px;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+td{padding:7px 6px;border-top:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.sel td{background:rgba(91,156,246,.1)}
+tr.sel td:first-child{box-shadow:inset 3px 0 0 var(--acc)}
+.pm{color:var(--mute);font-size:11px;margin-left:4px}
+.star{color:#e0a422;margin-left:4px}
+.d-up{color:var(--up);font-weight:700}.d-dn{color:var(--dn);font-weight:700}.d-na{color:var(--mute)}
+.d-prov{opacity:.5}
+.arr{letter-spacing:2px}.me{text-decoration:underline;text-underline-offset:3px}
+.recsum{font-size:13px;color:var(--text);font-weight:400;letter-spacing:0}
+.scroll{overflow-x:auto}
+.set{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+label.f,div.f{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--mute)}
+select,input[type=number]{background:#0f1218;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit;font-size:14px}
+select:focus,input:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+label.chk{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text);padding-top:20px}
+button{background:#1c212b;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font:inherit;font-size:12px;cursor:pointer}
+button:hover{background:#242a36}
+.note{font-size:12px;color:var(--mute);line-height:1.7}
+.note b{color:var(--text);font-weight:600}
+.err-box{display:none;margin-bottom:12px;padding:12px 14px;border:1px solid rgba(242,54,69,.5);background:var(--dnbg);border-radius:10px;font-size:13px}
+.empty{color:var(--mute);font-size:13px;padding:6px 0;white-space:normal!important}
+.card h2{flex-wrap:wrap}
+/* ===== iPhone 向け ===== */
+:root{color-scheme:dark}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{-webkit-tap-highlight-color:transparent}
+.wrap{padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+button{touch-action:manipulation;-webkit-user-select:none;user-select:none}
+.start{display:block;width:100%;min-height:56px;margin-bottom:12px;font-size:17px;font-weight:700;background:var(--acc);border-color:var(--acc);color:#fff;border-radius:12px}
+.start:hover{background:var(--acc)}
+.start.on{min-height:44px;font-size:13px;font-weight:600;background:var(--panel);border-color:rgba(8,153,129,.5);color:var(--up)}
+@media (max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:560px){
+  header{gap:6px 12px;padding-bottom:10px}
+  .brand{width:100%}
+  .price{width:100%}
+  .card{padding:14px}
+  .hero{padding:16px}
+  .verdict .word{font-size:68px}
+  canvas#chart{height:240px}
+  select,input[type=number]{font-size:16px;min-height:44px}
+  input[type=range]{height:32px}
+  .set{grid-template-columns:1fr}
+  .set button,#clearRec{min-height:44px;flex:1 1 40%}
+  label.chk{padding-top:4px;min-height:44px}
+  label.chk input{width:22px;height:22px}
+  /* 履歴は横スクロールせず2〜3段で表示 */
+  table.rec,table.rec tbody{display:block}
+  table.rec thead{display:none}
+  table.rec tr{display:grid;grid-template-columns:auto auto 1fr auto;gap:2px 10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+  table.rec td{display:block;border:0;padding:0;text-align:left;min-width:0}
+  table.rec td:nth-child(1){grid-area:1/1}
+  table.rec td:nth-child(2){grid-area:1/2}
+  table.rec td:nth-child(3){grid-area:1/3;color:var(--mute);font-size:12px}
+  table.rec td:nth-child(6){grid-area:1/4;text-align:right}
+  table.rec td:nth-child(4){grid-area:2/1/3/5}
+  table.rec td:nth-child(5){grid-area:3/1/4/5;font-size:12px;color:var(--mute)}
+  table.rec td.empty{grid-area:1/1/2/5}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">BTC 5分後 方向予想<small>BTCUSDT ・ Binance 1分足 ・ 判定は各5分区間の終了1分前</small></div>
+    <div class="price" id="price">—</div>
+    <div class="stat"><span class="dot" id="dot"></span><span id="statusText">起動中…</span><span class="num" id="clock"></span></div>
+  </header>
+  <div class="err-box" id="errBox"></div>
+  <button type="button" id="startBtn" class="start">▶ タップして開始（音ON・画面を消さない）</button>
+
+  <div class="grid">
+    <div class="col">
+      <section class="card hero" id="hero" aria-live="polite">
+        <div class="hero-top"><span id="heroLabel">次の予想</span><span class="chip" id="phaseChip">—</span></div>
+        <div class="verdict"><span class="arrow" id="vArrow">—</span><span class="word" id="vWord"></span></div>
+        <div class="method" id="methodLine">データ読み込み中…</div>
+        <div class="count"><span id="countLabel" style="color:var(--mute);font-size:12px"></span><b id="countdown">—</b></div>
+        <div class="bar" aria-hidden="true"><i id="progress"></i><u></u></div>
+      </section>
+
+      <section class="card">
+        <h2>進行中の予想（現在の5分区間）</h2>
+        <div id="running"><div class="empty">—</div></div>
+      </section>
+
+      <section class="card">
+        <h2><span>チャート（1分足）</span><span style="font-weight:400">青線＝基準価格 / 青帯＝進行中の区間</span></h2>
+        <canvas id="chart"></canvas>
+      </section>
+    </div>
+
+    <div class="col">
+      <section class="card">
+        <h2><span>手法ごとの過去検証</span><span id="modeTag" class="chip"></span></h2>
+        <div class="scroll">
+          <table>
+            <thead><tr><th>手法</th><th>正解率</th><th>件数</th><th id="nowHead">今回</th></tr></thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
+        <div class="note" id="tableNote" style="margin-top:10px"></div>
+      </section>
+
+      <section class="card">
+        <h2><span>このページで出した予想の履歴</span><span class="recsum num" id="recSum"></span></h2>
+        <div class="scroll"><table class="rec">
+          <thead><tr><th>締切</th><th>予想</th><th>手法</th><th>6手法の内訳</th><th>基準→結果</th><th>判定</th></tr></thead>
+          <tbody id="recBody"></tbody>
+        </table></div>
+        <div class="note" style="margin-top:8px">内訳は左から ROC1分・ROC3分・ROC5分・RSI・EMA・MACD の順（<u>下線</u>＝採用した手法）。</div>
+        <div style="margin-top:10px;text-align:right"><button id="clearRec" type="button">履歴を消去</button></div>
+      </section>
+
+      <section class="card">
+        <h2>設定</h2>
+        <div class="set">
+          <label class="f">使用する予想手法
+            <select id="setMethod">
+              <option value="top">過去成績トップ（自動選択）</option>
+              <option value="0">ROC (1分)</option><option value="1">ROC (3分)</option><option value="2">ROC (5分)</option>
+              <option value="3">RSI (7)</option><option value="4">EMA (5/13)</option><option value="5">MACD (5/13/4)</option>
+            </select>
+          </label>
+          <label class="f">最低評価件数
+            <input type="number" id="setMin" min="20" step="10" value="100">
+          </label>
+          <label class="f">検証方式
+            <select id="setMode">
+              <option value="site">サイト準拠（基準=締切時 → 5分後）</option>
+              <option value="pine">Pine互換（直前5分区間・参考）</option>
+            </select>
+          </label>
+          <label class="chk"><input type="checkbox" id="setBeep"> 予想確定時にビープ音（上=1回 / 下=2回）</label>
+          <label class="f">ビープ音の音量　<span class="num" id="volVal" style="color:var(--text)">80</span>
+            <input type="range" id="setVol" min="0" max="100" step="5" value="80" style="width:100%;accent-color:var(--acc)">
+          </label>
+          <div class="f">試し聞き（全6手法一致＝澄んだ高音 / 割れ＝濁った低音）
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button type="button" id="tAgreeUp">一致・上</button><button type="button" id="tAgreeDn">一致・下</button>
+              <button type="button" id="tSplitUp">割れ・上</button><button type="button" id="tSplitDn">割れ・下</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <footer class="note" style="margin-top:16px">
+    <b>しくみ</b>　各5分区間の終了1分前（:04 / :09 / :14 …）に、確定した1分足から6手法の方向を判定します。<b>サイト準拠</b>は「締切時刻の価格」と「その5分後の価格」を比べた結果で正解率を集計します。<b>Pine互換</b>はPine Scriptと同じ集計で、判定時点で4分が経過済みの直前5分区間の方向を当てるため、正解率が実際の予想より高く出やすい参考値です。<br>
+    正解率は過去データ内の結果で、将来の利益を保証しません。1分足の方向予想は50%前後になりやすく、件数が少ないうちの「トップ」は偶然の影響を受けます（表の±は95%信頼幅の目安）。
+  </footer>
+</div>
+
+<script>
+"use strict";
+/* ============ 定数・設定 ============ */
+const MS_MIN = 60000, MS_5 = MS_MIN * 5;
+const METHODS = ["ROC (1分)", "ROC (3分)", "ROC (5分)", "RSI (7)", "EMA (5/13)", "MACD (5/13/4)"];
+const HOSTS = ["https://api.binance.com", "https://data-api.binance.vision", "https://api-gcp.binance.com"];
+const WS_URLS = ["wss://stream.binance.com:9443/ws/btcusdt@kline_1m", "wss://data-stream.binance.vision/ws/btcusdt@kline_1m"];
+const PAGES = 5;            // 1000本 × 5 = 約3.5日分の1分足
+const MAX_BARS = 6500;
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+const S = Object.assign({ method: "top", minSamples: 100, mode: "site", beep: false, volume: 80 }, store.get("btc5m_settings", {}));
+let records = store.get("btc5m_records", []);
+if (!Array.isArray(records)) records = [];
+let recMap = new Map(records.map(r => [r.B, r]));
+
+/* ============ 状態 ============ */
+let bars = [];              // {t,o,h,l,c,x} 昇順
+let A = null;               // 最新の分析結果
+let dirty = true;
+let clockOffset = 0;        // 取引所時刻 - 端末時刻
+let lastMsg = 0, wsOpen = false, ws = null, wsIdx = 0, wsTimer = null;
+let hostIdx = 0, historyOk = false, restOk = false, lastPrice = null;
+const nowMs = () => Date.now() + clockOffset;
+
+/* ============ 指標計算（Pine Scriptと同じ定義） ============ */
+function emaArr(src, len) {
+  const out = new Float64Array(src.length).fill(NaN), a = 2 / (len + 1);
+  let sum = 0, cnt = 0, prev = NaN;
+  for (let i = 0; i < src.length; i++) {
+    const v = src[i]; if (!isFinite(v)) continue;
+    if (!isFinite(prev)) { sum += v; if (++cnt === len) { prev = sum / len; out[i] = prev; } }
+    else { prev = a * v + (1 - a) * prev; out[i] = prev; }
+  }
+  return out;
+}
+function rsiArr(c, len) {
+  const out = new Float64Array(c.length).fill(NaN);
+  let up = 0, dn = 0;
+  for (let i = 1; i < c.length; i++) {
+    const ch = c[i] - c[i - 1], u = ch > 0 ? ch : 0, d = ch < 0 ? -ch : 0;
+    if (i <= len) { up += u; dn += d; if (i === len) { up /= len; dn /= len; out[i] = dn === 0 ? 100 : 100 - 100 / (1 + up / dn); } }
+    else { up = (up * (len - 1) + u) / len; dn = (dn * (len - 1) + d) / len; out[i] = dn === 0 ? 100 : 100 - 100 / (1 + up / dn); }
+  }
+  return out;
+}
+// 戻り値: 6手法 × 各バーの方向（1=上 / -1=下 / 0=算出不可）
+function computeDirs(c) {
+  const n = c.length, D = [];
+  for (const k of [1, 3, 5]) {
+    const d = new Int8Array(n);
+    for (let i = k; i < n; i++) d[i] = (c[i] - c[i - k]) / c[i - k] * 100 > 0 ? 1 : -1;
+    D.push(d);
+  }
+  const rsi = rsiArr(c, 7), dr = new Int8Array(n);
+  for (let i = 0; i < n; i++) dr[i] = isFinite(rsi[i]) ? (rsi[i] >= 50 ? 1 : -1) : 0;
+  D.push(dr);
+  const f5 = emaArr(c, 5), s13 = emaArr(c, 13), de = new Int8Array(n), line = new Float64Array(n).fill(NaN);
+  for (let i = 0; i < n; i++) if (isFinite(f5[i]) && isFinite(s13[i])) { de[i] = f5[i] >= s13[i] ? 1 : -1; line[i] = f5[i] - s13[i]; }
+  D.push(de);
+  const sig = emaArr(line, 4), dm = new Int8Array(n);
+  for (let i = 0; i < n; i++) if (isFinite(line[i]) && isFinite(sig[i])) dm[i] = line[i] - sig[i] >= 0 ? 1 : -1;
+  D.push(dm);
+  return D;
+}
+
+/* ============ 分析：過去検証・手法選択 ============ */
+function analyze() {
+  const n = bars.length;
+  if (n < 40) { A = null; return; }
+  const c = new Float64Array(n), idx = new Map();
+  for (let i = 0; i < n; i++) { c[i] = bars[i].c; idx.set(bars[i].t, i); }
+  const D = computeDirs(c);
+  const N = [0, 0, 0, 0, 0, 0], W = [0, 0, 0, 0, 0, 0];
+  const site = S.mode === "site";
+  for (let i = 0; i < n; i++) {
+    const b = bars[i];
+    if (!b.x || b.t % MS_5 !== 3 * MS_MIN) continue;          // :03 のバーが閉じる = :04:00 に判定
+    const bi = idx.get(site ? b.t + 2 * MS_MIN : b.t - 3 * MS_MIN);
+    const ri = idx.get(site ? b.t + 7 * MS_MIN : b.t + 2 * MS_MIN);
+    if (bi === undefined || ri === undefined) continue;
+    const ob = bars[bi].o, or = bars[ri].o;
+    if (ob === or) continue;                                   // 同値は集計外
+    const act = or > ob ? 1 : -1;
+    for (let m = 0; m < 6; m++) { const d = D[m][i]; if (d === 0) continue; N[m]++; if (d === act) W[m]++; }
+  }
+  let top = -1, topRate = -1;
+  for (let m = 0; m < 6; m++) if (N[m] >= S.minSamples) { const r = 100 * W[m] / N[m]; if (r > topRate) { top = m; topRate = r; } }
+  const topQualified = top >= 0;
+  if (!topQualified && N[0] > 0) { top = 0; topRate = 100 * W[0] / N[0]; }
+  const sel = S.method === "top" ? top : +S.method;
+  A = { n, idx, D, N, W, top, topRate, topQualified, sel,
+        selRate: sel >= 0 && N[sel] > 0 ? 100 * W[sel] / N[sel] : NaN,
+        selN: sel >= 0 ? N[sel] : 0,
+        selQualified: sel >= 0 && N[sel] >= S.minSamples };
+}
+
+/* ============ 予想の確定・記録 ============ */
+function phase() {
+  const now = nowMs();
+  const Bn = Math.floor(now / MS_5) * MS_5 + MS_5;          // 次の締切
+  const decT = Bn - MS_MIN;                                  // 予想確定時刻
+  let ready = false, di = undefined;
+  if (A && !resyncing && now >= decT) {
+    di = A.idx.get(Bn - 2 * MS_MIN);
+    // 足が未確定のまま4秒を過ぎた場合の代用は、直近に受信できているときだけ（復帰直後の古い価格で確定しない）
+    ready = di !== undefined && (bars[di].x || (now - decT > 4000 && Date.now() - lastMsg < 5000));
+  }
+  return { now, Bn, decT, di, ready, locked: now >= decT };
+}
+function updateRecords() {
+  if (!A) return;
+  const p = phase();
+  if (p.ready && A.sel >= 0 && !recMap.has(p.Bn)) {
+    const dir = A.D[A.sel][p.di];
+    if (dir !== 0) {
+      const cs = consensus(p.di);
+      const rec = { B: p.Bn, dir, method: METHODS[A.sel], rate: A.selRate, n: A.selN, qualified: A.selQualified, agree: cs.agree, ups: cs.ups, dns: cs.dns, dirs: A.D.map(d => d[p.di]), base: null, res: null, result: null };
+      records.push(rec); recMap.set(rec.B, rec);
+      if (p.now - p.decT < 40000) {
+        document.title = (dir === 1 ? "▲上" : "▼下") + (cs.agree ? "（全一致）" : "（割れ " + cs.ups + "-" + cs.dns + "）") + " " + hm(p.Bn) + " | BTC予想";
+        if (S.beep) beep(dir === 1 ? 1 : 2, cs.agree);
+      }
+    }
+  }
+  let changed = false;
+  for (const r of records) {
+    if (r.result) continue;
+    if (r.base == null) { const i = A.idx.get(r.B); if (i !== undefined) { r.base = bars[i].o; changed = true; } }
+    if (r.base != null && r.res == null) { const i = A.idx.get(r.B + MS_5); if (i !== undefined) { r.res = bars[i].o; changed = true; } }
+    if (r.base != null && r.res != null && !r.result) {
+      r.result = r.res === r.base ? "tie" : ((r.res > r.base ? 1 : -1) === r.dir ? "hit" : "miss"); changed = true;
+    }
+  }
+  if (records.length > 300) { records = records.slice(-300); recMap = new Map(records.map(r => [r.B, r])); changed = true; }
+  if (changed || recDirtyFlag) { store.set("btc5m_records", records); recDirtyFlag = false; }
+}
+let recDirtyFlag = false;
+
+/* ============ 表示 ============ */
+const pad = x => String(x).padStart(2, "0");
+const hm = ms => { const d = new Date(ms); return pad(d.getHours()) + ":" + pad(d.getMinutes()); };
+const hms = ms => { const d = new Date(ms); return pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds()); };
+const fmtP = v => v == null || !isFinite(v) ? "—" : v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const fmtSign = v => (v > 0 ? "+" : v < 0 ? "−" : "±") + Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const mmss = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ":" + pad(s % 60); };
+const dirHtml = (d, prov) => d === 1 ? `<span class="d-up${prov ? " d-prov" : ""}">▲ 上</span>` : d === -1 ? `<span class="d-dn${prov ? " d-prov" : ""}">▼ 下</span>` : `<span class="d-na">—</span>`;
+// 6手法の一致状況: {ups, dns, agree(全て同方向), dir(全一致時の方向)}
+function consensus(di) {
+  let ups = 0, dns = 0;
+  for (let m = 0; m < 6; m++) { const d = A.D[m][di]; if (d === 1) ups++; else if (d === -1) dns++; }
+  const agree = ups === 6 || dns === 6;
+  return { ups, dns, agree, dir: ups === 6 ? 1 : dns === 6 ? -1 : 0 };
+}
+const margin = n => n > 0 ? 196 * Math.sqrt(0.25 / n) : NaN;      // 95%信頼幅（%）
+
+function renderHero(p) {
+  const hero = $("hero");
+  hero.className = "card hero";
+  if (!A || A.sel < 0) {
+    $("vArrow").textContent = "—"; $("vWord").textContent = ""; $("methodLine").textContent = "過去データが足りません（読み込み中）";
+    $("phaseChip").textContent = "準備中"; $("phaseChip").className = "chip"; $("countdown").textContent = "—"; $("countLabel").textContent = ""; $("progress").style.width = "0";
+    $("heroLabel").textContent = "次の予想"; return;
+  }
+  const ready = p.ready;
+  const live = A.D[A.sel][A.n - 1];
+  const dir = ready ? A.D[A.sel][p.di] : live;
+  $("heroLabel").textContent = "次の予想（締切 " + hm(p.Bn) + "）";
+  if (dir === 1 || dir === -1) {
+    hero.classList.add(dir === 1 ? "up" : "dn"); if (!ready) hero.classList.add("prov");
+    $("vArrow").textContent = dir === 1 ? "▲" : "▼"; $("vWord").textContent = dir === 1 ? "上" : "下";
+  } else { $("vArrow").textContent = "—"; $("vWord").textContent = ""; }
+  const chip = $("phaseChip");
+  if (ready) { chip.textContent = "確定"; chip.className = "chip lock"; }
+  else if (p.locked) { chip.textContent = "確定処理中…"; chip.className = "chip warn"; }
+  else { chip.textContent = "暫定（" + hm(p.decT) + ":00 に確定）"; chip.className = "chip"; }
+  const rate = isFinite(A.selRate) ? A.selRate.toFixed(1) + "%" : "—";
+  $("methodLine").innerHTML = `<b>${METHODS[A.sel]}</b>${S.method === "top" ? ' <span class="mute">（自動選択）</span>' : ""} <span class="mute">／ 過去 ${rate}・${A.selN}件</span>` +
+    (A.selQualified ? "" : ' <span class="chip warn" style="margin-left:6px">評価件数不足</span>');
+  const cs = consensus(ready ? p.di : A.n - 1);
+  $("methodLine").innerHTML += cs.agree
+    ? ` <span class="chip lock" style="margin-left:6px;background:${cs.dir === 1 ? "var(--up)" : "var(--dn)"};border-color:transparent">全6手法一致</span>`
+    : ` <span class="chip warn" style="margin-left:6px">割れ 上${cs.ups}・下${cs.dns}</span>`;
+  if (p.locked) { $("countLabel").textContent = "締切まで"; $("countdown").textContent = mmss(p.Bn - p.now); }
+  else { $("countLabel").textContent = "予想確定まで"; $("countdown").textContent = mmss(p.decT - p.now); }
+  $("progress").style.width = Math.min(100, Math.max(0, 100 * (1 - (p.Bn - p.now) / MS_5))) + "%";
+}
+
+function renderRunning(p) {
+  const el = $("running");
+  const B = Math.floor(p.now / MS_5) * MS_5, rec = recMap.get(B);
+  const cur = bars.length ? bars[bars.length - 1].c : NaN;
+  if (!rec) { el.innerHTML = `<div class="empty">${hm(B)}〜${hm(B + MS_5)} の区間は、このページでの予想がありません（次の締切 ${hm(p.Bn)} から記録されます）。</div>`; return; }
+  const base = rec.base, diff = base != null ? cur - base : NaN;
+  let state = "—", cls = "tie";
+  if (base != null && isFinite(diff)) {
+    if (diff === 0) { state = "同値"; }
+    else if ((diff > 0 ? 1 : -1) === rec.dir) { state = "的中ペース"; cls = "ok"; } else { state = "外れペース"; cls = "ng"; }
+  }
+  el.innerHTML = `<div class="run-body"><div class="run-dir ${rec.dir === 1 ? "up" : "dn"}">${rec.dir === 1 ? "▲ 上" : "▼ 下"}</div>
+    <div class="kv"><span>区間</span><span>${hm(B)} → ${hm(B + MS_5)}</span>
+    <span>基準価格</span><span>${fmtP(base)}</span><span>現在価格</span><span>${fmtP(cur)}</span>
+    <span>基準との差</span><span>${isFinite(diff) ? fmtSign(diff) : "—"}　<span class="badge ${cls}">${state}</span></span>
+    <span>判定まで</span><span>${mmss(B + MS_5 - p.now)}</span></div></div>`;
+}
+
+function renderTable(p) {
+  const body = $("tbody");
+  if (!A) { body.innerHTML = '<tr><td colspan="4" class="empty">データ読み込み中…</td></tr>'; return; }
+  const useLocked = p.ready;
+  let h = "";
+  for (let m = 0; m < 6; m++) {
+    const r = A.N[m] > 0 ? 100 * A.W[m] / A.N[m] : NaN, mg = margin(A.N[m]);
+    const d = useLocked ? A.D[m][p.di] : A.D[m][A.n - 1];
+    h += `<tr class="${m === A.sel ? "sel" : ""}"><td>${METHODS[m]}${m === A.top && A.topQualified ? '<span class="star" title="過去成績トップ">★</span>' : ""}</td>
+      <td>${isFinite(r) ? r.toFixed(1) + "%" : "—"}${isFinite(mg) ? `<span class="pm">±${mg.toFixed(1)}</span>` : ""}</td>
+      <td>${A.N[m]}</td><td>${dirHtml(d, !useLocked)}</td></tr>`;
+  }
+  body.innerHTML = h;
+  $("nowHead").textContent = useLocked ? "今回（確定）" : "今回（暫定）";
+  $("modeTag").textContent = S.mode === "site" ? "サイト準拠" : "Pine互換（参考値）";
+  $("modeTag").className = "chip" + (S.mode === "site" ? "" : " warn");
+  $("tableNote").innerHTML = (S.mode === "site"
+    ? "各5分区間の終了1分前に出した方向を、締切時刻の価格と<b>その5分後の価格</b>で判定した結果です。"
+    : "Pine Scriptと同じ集計です。判定時点で既に4分が経過した<b>直前5分区間</b>の方向を当てるため、実際の予想より高く出やすくなります。") +
+    `　最低評価件数 ${S.minSamples} 件以上の手法から★（最高）を選びます。同値は集計外。`;
+}
+
+function breakdown(r) {
+  const me = METHODS.indexOf(r.method);
+  if (!Array.isArray(r.dirs)) return r.ups != null ? `<span class="pm">上${r.ups}・下${r.dns}</span>` : '<span class="d-na">—</span>';
+  const arrows = r.dirs.map((d, i) => `<span class="${d === 1 ? "d-up" : d === -1 ? "d-dn" : "d-na"}${i === me ? " me" : ""}" title="${METHODS[i]}">${d === 1 ? "▲" : d === -1 ? "▼" : "・"}</span>`).join("");
+  return `<span class="arr">${arrows}</span><span class="pm">${r.agree ? "全一致" : "上" + r.ups + "・下" + r.dns}</span>`;
+}
+function renderRecords() {
+  const rows = records.slice().reverse().slice(0, 24);
+  let hit = 0, miss = 0;
+  for (const r of records) { if (r.result === "hit") hit++; else if (r.result === "miss") miss++; }
+  $("recSum").textContent = hit + miss > 0 ? `的中 ${hit} / 判定 ${hit + miss}（${(100 * hit / (hit + miss)).toFixed(1)}%）` : "判定済み 0件";
+  if (!rows.length) { $("recBody").innerHTML = '<tr><td colspan="6" class="empty" style="text-align:left;white-space:normal">まだ予想がありません。各5分区間の終了1分前に自動で記録されます。</td></tr>'; return; }
+  $("recBody").innerHTML = rows.map(r => {
+    const res = r.result === "hit" ? '<span class="badge ok">○ 的中</span>' : r.result === "miss" ? '<span class="badge ng">× 外れ</span>' : r.result === "tie" ? '<span class="badge tie">同値</span>' : '<span class="d-na">判定待ち</span>';
+    return `<tr><td>${hm(r.B)}</td><td>${dirHtml(r.dir)}</td><td>${r.method}</td><td>${breakdown(r)}</td><td>${r.base == null ? "—" : fmtP(r.base)} → ${r.res == null ? "—" : fmtP(r.res)}</td><td>${res}</td></tr>`;
+  }).join("");
+}
+
+function drawChart(p) {
+  const cv = $("chart"), dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+  if (!w || !h) return;
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+  if (bars.length < 5) return;
+  const nowB = Math.floor(p.now / MS_5) * MS_5, t0 = nowB - 30 * MS_MIN, t1 = nowB + 10 * MS_MIN;
+  const L = 8, R = 70, T = 14, Bm = 24, pw = w - L - R, ph = h - T - Bm;
+  const X = t => L + (t - t0) / (t1 - t0) * pw;
+  const vis = bars.filter(b => b.t >= t0 - MS_MIN && b.t < t1);
+  if (!vis.length) return;
+  let lo = Infinity, hi = -Infinity;
+  for (const b of vis) { if (b.l < lo) lo = b.l; if (b.h > hi) hi = b.h; }
+  const bi = A ? A.idx.get(nowB) : undefined, base = bi !== undefined ? bars[bi].o : null;
+  if (base != null) { lo = Math.min(lo, base); hi = Math.max(hi, base); }
+  const padv = Math.max((hi - lo) * 0.12, 1); lo -= padv; hi += padv;
+  const Y = v => T + (hi - v) / (hi - lo) * ph;
+  g.font = "11px system-ui,sans-serif"; g.textBaseline = "middle";
+  // 横グリッド
+  g.strokeStyle = "#1f242c"; g.lineWidth = 1; g.fillStyle = "#808792"; g.textAlign = "left";
+  for (let i = 0; i <= 4; i++) { const v = lo + (hi - lo) * i / 4, y = Math.round(Y(v)) + .5; g.beginPath(); g.moveTo(L, y); g.lineTo(L + pw, y); g.stroke(); g.fillText(v.toFixed(0), L + pw + 6, y); }
+  // 進行中・次の区間
+  g.fillStyle = "rgba(91,156,246,.10)"; g.fillRect(X(nowB), T, X(nowB + MS_5) - X(nowB), ph);
+  g.fillStyle = "rgba(255,255,255,.025)"; g.fillRect(X(nowB + MS_5), T, X(nowB + 2 * MS_5) - X(nowB + MS_5), ph);
+  // 5分境界と時刻
+  g.textAlign = "center"; g.fillStyle = "#808792";
+  for (let t = t0; t <= t1; t += MS_5) {
+    const x = Math.round(X(t)) + .5;
+    g.strokeStyle = "#2a303a"; g.setLineDash([3, 4]); g.beginPath(); g.moveTo(x, T); g.lineTo(x, T + ph); g.stroke(); g.setLineDash([]);
+    if (t > t0 + MS_MIN && t < t1 && (w > 520 || ((t / MS_5) % 2 === 0))) g.fillText(hm(t), x, h - 10);
+  }
+  // 基準価格線
+  if (base != null) {
+    g.strokeStyle = "#5b9cf6"; g.lineWidth = 2; g.beginPath(); g.moveTo(X(nowB), Y(base)); g.lineTo(X(nowB + MS_5), Y(base)); g.stroke();
+    g.fillStyle = "#5b9cf6"; g.textAlign = "left"; g.font = "11px system-ui,sans-serif"; g.fillText("基準 " + base.toFixed(1), X(nowB) + 4, Y(base) - 9);
+  }
+  // ローソク足
+  const cw = Math.max(2, Math.min(14, pw / (t1 - t0) * MS_MIN * 0.68));
+  for (const b of vis) {
+    const x = X(b.t + MS_MIN / 2), up = b.c >= b.o, col = up ? "#089981" : "#f23645";
+    g.strokeStyle = col; g.fillStyle = col; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(Math.round(x) + .5, Y(b.h)); g.lineTo(Math.round(x) + .5, Y(b.l)); g.stroke();
+    const y1 = Y(Math.max(b.o, b.c)), y2 = Y(Math.min(b.o, b.c));
+    g.fillRect(x - cw / 2, y1, cw, Math.max(1, y2 - y1));
+  }
+  // 予想マーカー（確定時刻の足）
+  for (const r of records) {
+    const dt = r.B - 2 * MS_MIN; if (dt < t0 || dt >= t1) continue;
+    const i = A && A.idx.get(dt); if (i === undefined || i === null) continue;
+    const b = bars[i], x = X(b.t + MS_MIN / 2), col = r.dir === 1 ? "#089981" : "#f23645";
+    g.fillStyle = col; g.beginPath();
+    if (r.dir === 1) { const y = Y(b.l) + 8; g.moveTo(x, y); g.lineTo(x - 6, y + 11); g.lineTo(x + 6, y + 11); }
+    else { const y = Y(b.h) - 8; g.moveTo(x, y); g.lineTo(x - 6, y - 11); g.lineTo(x + 6, y - 11); }
+    g.closePath(); g.fill();
+  }
+  // 現在価格
+  const last = bars[bars.length - 1], yc = Y(last.c);
+  g.strokeStyle = "#808792"; g.lineWidth = 1; g.setLineDash([2, 3]); g.beginPath(); g.moveTo(L, yc); g.lineTo(L + pw, yc); g.stroke(); g.setLineDash([]);
+  g.fillStyle = last.c >= last.o ? "#089981" : "#f23645"; g.fillRect(L + pw + 1, yc - 9, R - 3, 18);
+  g.fillStyle = "#fff"; g.textAlign = "left"; g.fillText(last.c.toFixed(1), L + pw + 5, yc);
+}
+
+function renderStatus() {
+  const now = Date.now(); let cls = "warn", txt = "接続中…";
+  if (historyOk && now - lastMsg < 5000) { cls = "ok"; txt = "リアルタイム受信中"; }
+  else if (historyOk && restOk) { cls = "warn"; txt = "REST更新中（WebSocket未接続）"; }
+  else if (historyOk) { cls = "warn"; txt = "更新待ち…"; }
+  else if (!bars.length) { cls = "warn"; txt = "過去データ取得中…"; }
+  $("dot").className = "dot " + cls; $("statusText").textContent = txt;
+  $("clock").textContent = hms(nowMs());
+  renderStartBtn();
+  if (bars.length) {
+    const c = bars[bars.length - 1].c;
+    const el = $("price"); el.textContent = fmtP(c);
+    if (lastPrice != null && c !== lastPrice) { el.className = "price " + (c > lastPrice ? "up" : "dn"); }
+    lastPrice = c;
+  }
+}
+
+let lastSlow = 0;
+// 予想の確定・記録・ビープ（描画なし）。別タブでも動くよう、WebSocket受信とWorkerからも呼ぶ
+function logic() {
+  const t = Date.now();
+  const slow = dirty || t - lastSlow > 1000;
+  if (slow) { analyze(); dirty = false; lastSlow = t; }
+  updateRecords();
+  return slow;
+}
+let lastTick = Date.now();
+function tick() {
+  const t = Date.now();
+  if (t - lastTick > 5000) resync();                                  // 画面ロックなどで時計が止まっていた
+  lastTick = t;
+  const slow = logic();
+  if (slow) renderRecords();
+  const p = phase();
+  renderStatus(); renderHero(p); renderRunning(p); renderTable(p); drawChart(p);
+}
+
+/* ============ ビープ音 ============ */
+let actx = null;
+// iPhone は画面タップの中でしか音を有効にできない。中断後は state が "interrupted" になることもある
+function ensureAudio() {
+  try {
+    // 対応する iOS ではマナーモード中も鳴る扱いにする
+    if (navigator.audioSession) { try { navigator.audioSession.type = "playback"; } catch (e) {} }
+    if (!actx || actx.state === "closed") actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state !== "running") {
+      const p = actx.resume(); if (p && p.catch) p.catch(() => {});
+      const src = actx.createBufferSource(); src.buffer = actx.createBuffer(1, 1, 22050); src.connect(actx.destination); src.start(0);
+    }
+  } catch (e) { actx = null; }
+}
+
+/* ============ 画面を消さない ============ */
+let started = false, wakeLock = null, wakeBusy = false;
+async function keepAwake() {
+  if (!started || document.hidden || wakeBusy || (wakeLock && !wakeLock.released)) return;
+  if (!navigator.wakeLock) return;
+  wakeBusy = true;
+  try { wakeLock = await navigator.wakeLock.request("screen"); } catch (e) { wakeLock = null; }
+  wakeBusy = false;
+}
+function renderStartBtn() {
+  const b = $("startBtn"), sound = actx && actx.state === "running", awake = wakeLock && !wakeLock.released;
+  let text, on = false;
+  if (!started) text = "▶ タップして開始（音ON・画面を消さない）";
+  else if (S.beep && !sound) text = "音が止まっています。タップで再開";
+  else { on = true; text = (S.beep ? "🔔 音ON" : "🔕 音OFF") + " ・ " + (awake ? "画面は消えません" : "画面の自動ロックに注意") + "（タップで試し聞き）"; }
+  if (b.textContent !== text) b.textContent = text;
+  b.classList.toggle("on", on);
+}
+// times: 1=上 / 2=下。agree=true: 全6手法一致（澄んだ高音）、false: 割れ（濁った低音）
+function beep(times, agree) {
+  if (!actx) return;
+  if (actx.state !== "running") { try { actx.resume().then(() => { if (actx.state === "running") beep(times, agree); }).catch(() => {}); } catch (e) {} return; }
+  const vol = Math.max(0, Math.min(100, +S.volume)) / 100;
+  if (vol === 0) return;
+  try {
+    const master = actx.createGain(); master.gain.value = vol * 1.6;
+    const comp = actx.createDynamicsCompressor();
+    comp.threshold.value = -8; comp.knee.value = 0; comp.ratio.value = 14; comp.attack.value = 0.003; comp.release.value = 0.1;
+    master.connect(comp); comp.connect(actx.destination);
+    const t0 = actx.currentTime + 0.03;
+    const type = agree ? "triangle" : "square", freq = agree ? 1000 : 380, peak = agree ? 0.95 : 0.6;
+    for (let i = 0; i < times; i++) {
+      const o = actx.createOscillator(), g = actx.createGain(), s = t0 + i * 0.36;
+      o.type = type; o.frequency.value = freq;
+      g.gain.setValueAtTime(0.0001, s); g.gain.linearRampToValueAtTime(peak, s + 0.01);
+      g.gain.setValueAtTime(peak, s + 0.24); g.gain.linearRampToValueAtTime(0.0001, s + 0.29);
+      o.connect(g); g.connect(master); o.start(s); o.stop(s + 0.3);
+    }
+  } catch (e) {}
+}
+
+/* ============ データ取得（Binance） ============ */
+async function getKlines(params) {
+  let err;
+  for (let k = 0; k < HOSTS.length; k++) {
+    const h = HOSTS[(hostIdx + k) % HOSTS.length];
+    try {
+      const r = await fetch(`${h}/api/v3/klines?symbol=BTCUSDT&interval=1m&${params}`, { cache: "no-store" });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const j = await r.json(); hostIdx = (hostIdx + k) % HOSTS.length; return j;
+    } catch (e) { err = e; }
+  }
+  throw err;
+}
+const parseK = k => ({ t: +k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4], x: +k[6] < Date.now() + clockOffset });
+function mergeBars(list) {
+  const m = new Map(bars.map(b => [b.t, b]));
+  for (const b of list) m.set(b.t, b);
+  bars = Array.from(m.values()).sort((a, b) => a.t - b.t);
+  if (bars.length > MAX_BARS) bars = bars.slice(-MAX_BARS);
+  dirty = true;
+}
+async function loadHistory() {
+  const now = Date.now(), jobs = [];
+  for (let i = 0; i < PAGES; i++) jobs.push(getKlines(`limit=1000&endTime=${now - i * 1000 * MS_MIN}`));
+  const res = await Promise.allSettled(jobs);
+  if (res[0].status !== "fulfilled") throw res[0].reason || new Error("履歴の取得に失敗");
+  const list = [];
+  for (const r of res) if (r.status === "fulfilled") for (const k of r.value) list.push(parseK(k));
+  mergeBars(list); historyOk = true; restOk = true; $("errBox").style.display = "none";
+}
+let polling = false;
+async function pollRecent() {
+  if (polling) return; polling = true;
+  try { const j = await getKlines("limit=10"); mergeBars(j.map(parseK)); restOk = true; if (document.hidden) logic(); }
+  catch (e) { restOk = false; }
+  finally { polling = false; }
+}
+function onWsBar(k) {
+  const b = { t: k.t, o: +k.o, h: +k.h, l: +k.l, c: +k.c, x: !!k.x };
+  const last = bars[bars.length - 1];
+  if (last && b.t === last.t) { bars[bars.length - 1] = b; dirty = true; }
+  else if (last && b.t > last.t) {
+    last.x = true; bars.push(b); dirty = true;
+    if (bars.length > MAX_BARS) bars.shift();
+    pollRecent();                                                   // 直前の足の確定値の取り直し・欠落の補完
+  } else if (last) mergeBars([b]);
+}
+function connectWS() {
+  if (ws) { try { ws.onclose = ws.onerror = ws.onmessage = null; ws.close(); } catch (e) {} }
+  clearTimeout(wsTimer);
+  try { ws = new WebSocket(WS_URLS[wsIdx % WS_URLS.length]); } catch (e) { wsTimer = setTimeout(connectWS, 3000); return; }
+  ws.onopen = () => { wsOpen = true; };
+  ws.onmessage = ev => {
+    try {
+      const m = JSON.parse(ev.data); if (!m.k) return;
+      lastMsg = Date.now(); if (m.E) clockOffset = m.E - lastMsg;
+      onWsBar(m.k);
+      if (document.hidden) logic();
+    } catch (e) {}
+  };
+  const lost = () => { wsOpen = false; wsIdx++; clearTimeout(wsTimer); wsTimer = setTimeout(connectWS, 2500); };
+  ws.onclose = lost; ws.onerror = lost;
+}
+/* ============ 復帰処理（画面ロック・アプリ切替のあと） ============ */
+let resyncing = false, booted = false;
+async function resync() {
+  if (!booted || resyncing) return;
+  resyncing = true; lastMsg = 0; dirty = true;
+  if (ws) { try { ws.onopen = ws.onclose = ws.onerror = ws.onmessage = null; ws.close(); } catch (e) {} ws = null; }
+  clearTimeout(wsTimer);
+  for (;;) {
+    try { await loadHistory(); break; }                                // 抜けた足をまとめて取り直す
+    catch (e) { restOk = false; await new Promise(r => setTimeout(r, 3000)); }
+  }
+  resyncing = false; dirty = true;
+  connectWS();
+}
+let hiddenAt = 0;
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { hiddenAt = Date.now(); return; }
+  keepAwake();
+  if (hiddenAt && Date.now() - hiddenAt > 3000) resync();
+  hiddenAt = 0;
+});
+window.addEventListener("pageshow", e => { if (e.persisted) resync(); });
+window.addEventListener("online", () => resync());
+
+async function boot() {
+  for (;;) {
+    try { await loadHistory(); break; }
+    catch (e) {
+      const box = $("errBox"); box.style.display = "block";
+      box.innerHTML = "<b>Binanceからデータを取得できません。</b>（" + String(e && e.message || e) + "）<br>SafariでURLを開いているか、通信状態を確認してください（ファイルのプレビュー画面や一部のネットワークでは接続できません）。10秒ごとに再試行します。";
+      await new Promise(r => setTimeout(r, 10000));
+    }
+  }
+  booted = true;
+  connectWS();
+  setInterval(() => { if (!resyncing && Date.now() - lastMsg > 6000) pollRecent(); }, 3000);   // WebSocket停止時の保険
+  startHeartbeat();
+}
+
+/* ============ 別タブ対策：Workerの時計（タブが裏でも間引かれにくい） ============ */
+function startHeartbeat() {
+  try {
+    const w = new Worker(URL.createObjectURL(new Blob(["setInterval(function(){postMessage(0)},500)"], { type: "text/javascript" })));
+    let n = 0;
+    w.onmessage = () => {
+      if (document.hidden) logic();
+      if (++n % 6 === 0 && !resyncing && Date.now() - lastMsg > 6000) pollRecent();
+    };
+  } catch (e) {}
+}
+
+/* ============ 設定UI ============ */
+function bindSettings() {
+  $("setMethod").value = S.method; $("setMin").value = S.minSamples; $("setMode").value = S.mode; $("setBeep").checked = S.beep;
+  const save = () => { store.set("btc5m_settings", S); dirty = true; };
+  $("setMethod").onchange = e => { S.method = e.target.value; save(); };
+  $("setMin").onchange = e => { S.minSamples = Math.max(20, Math.floor(+e.target.value) || 100); e.target.value = S.minSamples; save(); };
+  $("setMode").onchange = e => { S.mode = e.target.value; save(); };
+  $("setBeep").onchange = e => { S.beep = e.target.checked; if (S.beep) { ensureAudio(); beep(1, true); } save(); };
+  $("setVol").value = S.volume; $("volVal").textContent = S.volume;
+  $("setVol").oninput = e => { S.volume = +e.target.value; $("volVal").textContent = S.volume; store.set("btc5m_settings", S); };
+  $("setVol").onchange = () => { ensureAudio(); beep(1, true); };
+  for (const [id, t, ag] of [["tAgreeUp", 1, true], ["tAgreeDn", 2, true], ["tSplitUp", 1, false], ["tSplitDn", 2, false]])
+    $(id).onclick = () => { ensureAudio(); beep(t, ag); };
+  $("clearRec").onclick = () => { records = []; recMap = new Map(); store.set("btc5m_records", records); recDirtyFlag = true; renderRecords(); };
+  $("startBtn").onclick = () => {
+    if (!started) { started = true; S.beep = true; $("setBeep").checked = true; store.set("btc5m_settings", S); }
+    ensureAudio(); keepAwake(); beep(1, true); renderStartBtn();
+  };
+  for (const ev of ["touchend", "click"]) document.addEventListener(ev, () => { if (S.beep) ensureAudio(); keepAwake(); }, { passive: true });
+  document.addEventListener("keydown", () => { if (S.beep) ensureAudio(); });
+}
+bindSettings();
+renderRecords();
+setInterval(tick, 250);
+window.addEventListener("resize", () => drawChart(phase()));
+boot();
+window.__app = { get bars() { return bars; }, get A() { return A; }, get records() { return records; }, S, phase, computeDirs };
+</script>
+</body>
+</html>
